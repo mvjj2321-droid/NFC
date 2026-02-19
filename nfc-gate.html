@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NFC GATE — SECURE ACCESS</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050a0f;
+    --panel: #080f18;
+    --border: #0e2a40;
+    --accent: #00ffe0;
+    --accent2: #ff003c;
+    --text: #7ecfff;
+    --dim: #1a3a55;
+    --glow: 0 0 20px rgba(0,255,224,0.4);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    cursor: crosshair;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,224,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,224,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  /* Scan line */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -100%;
+    left: 0;
+    right: 0;
+    height: 200px;
+    background: linear-gradient(transparent, rgba(0,255,224,0.04), transparent);
+    animation: scan 6s linear infinite;
+    pointer-events: none;
+  }
+
+  @keyframes scan {
+    0% { top: -200px; }
+    100% { top: 100vh; }
+  }
+
+  .corner {
+    position: fixed;
+    width: 60px; height: 60px;
+    border-color: var(--accent);
+    border-style: solid;
+    opacity: 0.4;
+  }
+  .corner.tl { top: 20px; left: 20px; border-width: 2px 0 0 2px; }
+  .corner.tr { top: 20px; right: 20px; border-width: 2px 2px 0 0; }
+  .corner.bl { bottom: 20px; left: 20px; border-width: 0 0 2px 2px; }
+  .corner.br { bottom: 20px; right: 20px; border-width: 0 2px 2px 0; }
+
+  .header {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 13px;
+    letter-spacing: 6px;
+    color: var(--dim);
+    white-space: nowrap;
+  }
+
+  .status-bar {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--dim);
+    display: flex;
+    gap: 30px;
+  }
+
+  .status-bar span::before {
+    content: '● ';
+    color: var(--accent);
+    animation: blink 2s step-end infinite;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  /* MAIN GATE PANEL */
+  .gate {
+    position: relative;
+    width: min(440px, 90vw);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 48px 40px 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 28px;
+    transition: all 0.4s ease;
+  }
+
+  .gate::before, .gate::after {
+    content: '';
+    position: absolute;
+    top: -1px; bottom: -1px;
+    width: 1px;
+    background: linear-gradient(to bottom, transparent, var(--accent), transparent);
+    opacity: 0.5;
+  }
+  .gate::before { left: -1px; }
+  .gate::after { right: -1px; }
+
+  /* NFC ring animation */
+  .nfc-zone {
+    position: relative;
+    width: 160px;
+    height: 160px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1.5px solid var(--accent);
+    animation: ripple 2.5s ease-out infinite;
+    opacity: 0;
+  }
+
+  .ring:nth-child(1) { width: 100%; height: 100%; animation-delay: 0s; }
+  .ring:nth-child(2) { width: 78%; height: 78%; animation-delay: 0.6s; }
+  .ring:nth-child(3) { width: 56%; height: 56%; animation-delay: 1.2s; }
+
+  @keyframes ripple {
+    0% { transform: scale(0.85); opacity: 0.7; }
+    100% { transform: scale(1.15); opacity: 0; }
+  }
+
+  .nfc-core {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #0a2535, #020a10);
+    border: 2px solid var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--glow), inset 0 0 20px rgba(0,255,224,0.1);
+    cursor: pointer;
+    transition: all 0.3s ease;
+    z-index: 1;
+  }
+
+  .nfc-core:hover {
+    box-shadow: 0 0 40px rgba(0,255,224,0.7), inset 0 0 30px rgba(0,255,224,0.2);
+  }
+
+  .nfc-icon {
+    width: 36px;
+    height: 36px;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+
+  .title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 32px;
+    letter-spacing: 8px;
+    color: #fff;
+    text-shadow: 0 0 20px rgba(0,255,224,0.5);
+    text-align: center;
+  }
+
+  .subtitle {
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--dim);
+    text-align: center;
+    line-height: 1.8;
+    text-transform: uppercase;
+  }
+
+  .divider {
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--border), transparent);
+  }
+
+  /* Log display */
+  .log {
+    width: 100%;
+    font-size: 11px;
+    letter-spacing: 1px;
+    line-height: 2;
+    color: var(--dim);
+    min-height: 80px;
+    border-left: 2px solid var(--border);
+    padding-left: 14px;
+  }
+
+  .log .entry {
+    opacity: 0;
+    transform: translateX(-6px);
+    animation: fadeIn 0.3s forwards;
+  }
+
+  .log .entry.ok { color: var(--accent); }
+  .log .entry.err { color: var(--accent2); }
+  .log .entry.info { color: var(--text); }
+
+  @keyframes fadeIn {
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  /* Tap button */
+  .tap-btn {
+    width: 100%;
+    padding: 14px;
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s ease;
+  }
+
+  .tap-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+    z-index: 0;
+  }
+
+  .tap-btn:hover::before { transform: translateX(0); }
+  .tap-btn:hover { color: #000; }
+  .tap-btn span { position: relative; z-index: 1; }
+
+  .tap-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+
+  /* ACCESS GRANTED */
+  .access-screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    text-align: center;
+    animation: grantedIn 0.6s ease forwards;
+  }
+
+  @keyframes grantedIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .granted-badge {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: radial-gradient(circle, rgba(0,255,224,0.1), transparent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 60px rgba(0,255,224,0.5);
+    animation: pulse 2s ease infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 40px rgba(0,255,224,0.4); }
+    50% { box-shadow: 0 0 80px rgba(0,255,224,0.8); }
+  }
+
+  .check-icon {
+    width: 48px;
+    height: 48px;
+    stroke: var(--accent);
+    stroke-width: 2;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 80;
+    stroke-dashoffset: 80;
+    animation: drawCheck 0.6s ease 0.2s forwards;
+  }
+
+  @keyframes drawCheck {
+    to { stroke-dashoffset: 0; }
+  }
+
+  .granted-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 40px;
+    letter-spacing: 10px;
+    color: var(--accent);
+    text-shadow: 0 0 30px rgba(0,255,224,0.6);
+  }
+
+  .granted-sub {
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--dim);
+    text-transform: uppercase;
+  }
+
+  .enter-btn {
+    margin-top: 10px;
+    padding: 14px 40px;
+    background: var(--accent);
+    border: none;
+    color: #000;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    font-weight: bold;
+    transition: all 0.3s;
+    box-shadow: 0 0 20px rgba(0,255,224,0.4);
+  }
+
+  .enter-btn:hover {
+    box-shadow: 0 0 40px rgba(0,255,224,0.8);
+    transform: scale(1.03);
+  }
+
+  /* NFC not supported */
+  .no-nfc {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: #ff7070;
+    text-align: center;
+    display: none;
+  }
+
+  /* States */
+  .gate.reading .nfc-core {
+    box-shadow: 0 0 60px rgba(0,255,224,0.9), inset 0 0 30px rgba(0,255,224,0.3);
+    animation: reading-pulse 0.8s ease infinite;
+  }
+
+  @keyframes reading-pulse {
+    0%,100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+  }
+
+  .gate.denied .nfc-core {
+    border-color: var(--accent2);
+    box-shadow: 0 0 40px rgba(255,0,60,0.7);
+  }
+
+  .gate.denied .ring {
+    border-color: var(--accent2);
+  }
+
+  /* Progress bar */
+  .progress-bar {
+    width: 100%;
+    height: 2px;
+    background: var(--border);
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.1s linear;
+  }
+</style>
+</head>
+<body>
+
+<div class="corner tl"></div>
+<div class="corner tr"></div>
+<div class="corner bl"></div>
+<div class="corner br"></div>
+
+<div class="header">SECURE FACILITY — BIOMETRIC GATE SYSTEM v4.2.1</div>
+
+<div class="status-bar">
+  <span>SYSTEM ONLINE</span>
+  <span>ENCRYPTION ACTIVE</span>
+  <span>MONITORING</span>
+</div>
+
+<div class="gate" id="gate">
+
+  <!-- WAITING SCREEN -->
+  <div id="waiting-screen" style="display:flex; flex-direction:column; align-items:center; gap:28px; width:100%;">
+    
+    <div class="nfc-zone">
+      <div class="ring"></div>
+      <div class="ring"></div>
+      <div class="ring"></div>
+      <div class="nfc-core" id="nfc-core" title="Click to simulate NFC tap">
+        <svg class="nfc-icon" viewBox="0 0 36 36">
+          <!-- NFC symbol: signal arcs -->
+          <path d="M8 18 C8 12 12 8 18 8" />
+          <path d="M5 18 C5 9.5 11 4 18 4" />
+          <path d="M2 18 C2 7 9 1 18 1" />
+          <circle cx="18" cy="18" r="3" fill="currentColor" stroke="none" style="fill: var(--accent)"/>
+          <!-- Card outline -->
+          <rect x="14" y="22" width="10" height="12" rx="1.5" />
+          <line x1="16" y1="25" x2="22" y2="25" />
+          <line x1="16" y1="28" x2="20" y2="28" />
+        </svg>
+      </div>
+    </div>
+
+    <div class="title">NFC GATE</div>
+    <div class="subtitle">
+      Hold your authorized NFC card<br>near the reader to gain access
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="log" id="log">
+      <div class="entry info">[ SYS ] Gate initialized. Awaiting NFC token...</div>
+      <div class="entry info">[ SYS ] Reader active. Encryption: AES-256</div>
+    </div>
+
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+
+    <button class="tap-btn" id="tap-btn" onclick="startNFCScan()">
+      <span>⬡ Tap NFC Card / Simulate Scan</span>
+    </button>
+
+    <div class="no-nfc" id="no-nfc">
+      ⚠ Web NFC not available on this browser/device.<br>Use Chrome on Android, or click the button above to simulate.
+    </div>
+  </div>
+
+  <!-- ACCESS GRANTED SCREEN -->
+  <div class="access-screen" id="granted-screen">
+    <div class="granted-badge">
+      <svg class="check-icon" viewBox="0 0 48 48">
+        <polyline points="8,24 20,36 40,16"/>
+      </svg>
+    </div>
+    <div class="granted-title">ACCESS GRANTED</div>
+    <div class="granted-sub" id="granted-detail">Token verified — Welcome</div>
+    <div class="divider"></div>
+    <button class="enter-btn" onclick="enterSite()">ENTER SITE →</button>
+  </div>
+
+</div>
+
+<script>
+  const gate = document.getElementById('gate');
+  const tapBtn = document.getElementById('tap-btn');
+  const logEl = document.getElementById('log');
+  const progressFill = document.getElementById('progress-fill');
+  const noNfc = document.getElementById('no-nfc');
+
+  function addLog(msg, type = 'info') {
+    const entry = document.createElement('div');
+    entry.className = `entry ${type}`;
+    entry.textContent = msg;
+    logEl.appendChild(entry);
+    logEl.scrollTop = logEl.scrollHeight;
+    // keep max 6 entries
+    while (logEl.children.length > 6) logEl.removeChild(logEl.firstChild);
+  }
+
+  function timestamp() {
+    return new Date().toTimeString().slice(0,8);
+  }
+
+  // Try real Web NFC API
+  async function tryRealNFC() {
+    if (!('NDEFReader' in window)) return false;
+    try {
+      const reader = new NDEFReader();
+      await reader.scan();
+      addLog(`[ ${timestamp()} ] NFC reader active — tap card now`, 'info');
+      reader.addEventListener('reading', ({ message, serialNumber }) => {
+        handleNFCSuccess(serialNumber || 'UNKNOWN', message);
+      });
+      reader.addEventListener('error', () => {
+        addLog(`[ ${timestamp()} ] NFC read error`, 'err');
+        gate.classList.remove('reading');
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function startNFCScan() {
+    gate.classList.remove('denied');
+    tapBtn.disabled = true;
+    gate.classList.add('reading');
+
+    addLog(`[ ${timestamp()} ] Initiating NFC scan...`, 'info');
+
+    const realNFC = await tryRealNFC();
+
+    if (!realNFC) {
+      // Simulate NFC scan
+      noNfc.style.display = 'block';
+      addLog(`[ ${timestamp()} ] Simulation mode active`, 'info');
+      let prog = 0;
+      const iv = setInterval(() => {
+        prog += 4;
+        progressFill.style.width = prog + '%';
+        if (prog >= 100) {
+          clearInterval(iv);
+          const serial = generateFakeSerial();
+          // 85% success rate in simulation
+          if (Math.random() < 0.85) {
+            handleNFCSuccess(serial);
+          } else {
+            handleNFCDenied(serial);
+          }
+        }
+      }, 80);
+    }
+  }
+
+  function generateFakeSerial() {
+    return Array.from({length: 4}, () =>
+      Math.floor(Math.random() * 0xFFFF).toString(16).toUpperCase().padStart(4,'0')
+    ).join(':');
+  }
+
+  function handleNFCSuccess(serial, message) {
+    gate.classList.remove('reading', 'denied');
+    progressFill.style.width = '100%';
+
+    addLog(`[ ${timestamp()} ] Token detected: ${serial}`, 'ok');
+    addLog(`[ ${timestamp()} ] Verifying against registry...`, 'info');
+
+    setTimeout(() => {
+      addLog(`[ ${timestamp()} ] ✓ AUTHENTICATION SUCCESSFUL`, 'ok');
+      setTimeout(() => {
+        document.getElementById('waiting-screen').style.display = 'none';
+        const gs = document.getElementById('granted-screen');
+        gs.style.display = 'flex';
+        document.getElementById('granted-detail').textContent =
+          `UID: ${serial} — Clearance Level 5`;
+      }, 600);
+    }, 800);
+  }
+
+  function handleNFCDenied(serial) {
+    gate.classList.remove('reading');
+    gate.classList.add('denied');
+    addLog(`[ ${timestamp()} ] Token: ${serial}`, 'info');
+    addLog(`[ ${timestamp()} ] ✗ ACCESS DENIED — Unauthorized token`, 'err');
+    progressFill.style.width = '0%';
+    tapBtn.disabled = false;
+
+    setTimeout(() => {
+      gate.classList.remove('denied');
+      addLog(`[ ${timestamp()} ] System reset. Tap again.`, 'info');
+    }, 2500);
+  }
+
+  function enterSite() {
+    // Replace this with actual navigation
+    document.body.innerHTML = `
+      <div style="font-family:'Share Tech Mono',monospace; color:#00ffe0; 
+          display:flex; flex-direction:column; align-items:center; 
+          justify-content:center; height:100vh; gap:20px; text-align:center;
+          background:#050a0f; padding:20px;">
+        <div style="font-family:'Bebas Neue',sans-serif; font-size:60px; letter-spacing:12px; color:#fff; text-shadow:0 0 40px rgba(0,255,224,0.6);">WELCOME</div>
+        <div style="font-size:12px; letter-spacing:4px; color:#1a3a55;">YOU HAVE SUCCESSFULLY ENTERED THE SECURE AREA</div>
+        <div style="font-size:11px; color:#1a3a55; letter-spacing:2px; margin-top:20px;">
+          Replace this page with your actual website content.
+        </div>
+      </div>`;
+  }
+
+  // Allow clicking the NFC core too
+  document.getElementById('nfc-core').addEventListener('click', () => {
+    if (!tapBtn.disabled) startNFCScan();
+  });
+</script>
+</body>
+</html>
